@@ -1,0 +1,382 @@
+' ===== Pegar cada bloque @startuml...@enduml por separado en planttext.com =====
+
+@startuml DiagramaClases
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "motor-amortizacion (.jar)" #E3F2FD {
+  class MotorAmortizacion {
+    + calcularCuota(monto: double, meses: int, tasaAnual: double): double
+    + calcular(monto: double, meses: int, tasaAnual: double): List<CuotaAmortizacion>
+    + totalIntereses(tabla: List<CuotaAmortizacion>): double
+  }
+  class CuotaAmortizacion {
+    - numero: int
+    - cuota: double
+    - interes: double
+    - capital: double
+    - saldoRestante: double
+    + getNumero(): int
+    + getCuota(): double
+    + getInteres(): double
+    + getCapital(): double
+    + getSaldoRestante(): double
+  }
+  MotorAmortizacion ..> CuotaAmortizacion : crea
+}
+
+package "banco.modelo" #FFF8E1 {
+  enum TipoTransaccion {
+    DEPOSITO
+    RETIRO
+    PRESTAMO
+    TRANSFERENCIA_ENVIADA
+    TRANSFERENCIA_RECIBIDA
+    AHORRO_DEPOSITO
+    AHORRO_RETIRO
+    INTERES_AHORRO
+  }
+  enum EstadoPrestamo {
+    ACTIVO
+    PAGADO
+  }
+  abstract class Usuario {
+    - id: String
+    - usuario: String
+    - password: String
+    - nombre: String
+    + validarCredenciales(usuario: String, password: String): boolean
+    + getId(): String
+    + getUsuario(): String
+    + getPassword(): String
+    + getNombre(): String
+    + {abstract} getRol(): String
+  }
+  class Cliente {
+    - cuenta: Cuenta
+    - cajaAhorro: Cuenta
+    + getCuenta(): Cuenta
+    + getCajaAhorro(): Cuenta
+    + getRol(): String
+  }
+  class Gerente {
+    + getRol(): String
+  }
+  class Administrador {
+    + getRol(): String
+  }
+  class Cuenta {
+    - saldo: double
+    + depositar(monto: double): void
+    + retirar(monto: double): boolean
+    + getSaldo(): double
+    + setSaldo(saldo: double): void
+  }
+  class Transaccion {
+    - idCliente: String
+    - tipo: TipoTransaccion
+    - monto: double
+    - fecha: LocalDateTime
+    + getIdCliente(): String
+    + getTipo(): TipoTransaccion
+    + getMonto(): double
+    + getFecha(): LocalDateTime
+  }
+  class Prestamo {
+    - id: String
+    - idCliente: String
+    - monto: double
+    - plazoMeses: int
+    - tasaAnual: double
+    - cuotasPagadas: int
+    - estado: EstadoPrestamo
+    + registrarPago(): void
+    + setCuotasPagadas(cuotasPagadas: int): void
+    + getCuotasPendientes(): int
+    + getId(): String
+    + getIdCliente(): String
+    + getMonto(): double
+    + getPlazoMeses(): int
+    + getTasaAnual(): double
+    + getCuotasPagadas(): int
+    + getEstado(): EstadoPrestamo
+  }
+  Usuario <|-- Cliente
+  Usuario <|-- Gerente
+  Usuario <|-- Administrador
+  Cliente *-- "1" Cuenta : cuenta
+  Cliente *-- "1" Cuenta : cajaAhorro
+  Transaccion --> TipoTransaccion
+  Prestamo --> EstadoPrestamo
+}
+
+package "banco.datos" #E8F5E9 {
+  class BancoContext <<Singleton>> {
+    - {static} instancia: BancoContext
+    - usuarios: ArrayList<Usuario>
+    - transacciones: ArrayList<Transaccion>
+    - prestamos: ArrayList<Prestamo>
+    - BancoContext()
+    + {static} getInstance(): BancoContext
+    + agregarUsuario(u: Usuario): void
+    + agregarTransaccion(t: Transaccion): void
+    + agregarPrestamo(p: Prestamo): void
+    + buscarUsuario(usuario: String): Usuario
+    + buscarClientePorId(id: String): Cliente
+    + getTransaccionesDe(idCliente: String): ArrayList<Transaccion>
+    + getPrestamosDe(idCliente: String): ArrayList<Prestamo>
+    + getTodosLosPrestamos(): ArrayList<Prestamo>
+    + getUsuarios(): ArrayList<Usuario>
+    + getTransacciones(): ArrayList<Transaccion>
+    + limpiar(): void
+  }
+  class RepositorioCsv {
+    - carpeta: String
+    + cargar(): void
+    + guardar(): boolean
+    - leerArchivo(nombre: String): ArrayList<String[]>
+    - escribirArchivo(nombre: String, lineas: ArrayList<String>): void
+    - limpiar(texto: String): String
+  }
+}
+
+package "banco.controlador" #F3E5F5 {
+  class LoginController {
+    + iniciarSesion(usuario: String, password: String): Usuario
+  }
+  class CuentaController {
+    + depositar(cliente: Cliente, monto: double): void
+    + retirar(cliente: Cliente, monto: double): boolean
+    + transferir(origen: Cliente, usuarioDestino: String, monto: double): void
+    + obtenerHistorial(cliente: Cliente, cantidad: int): ArrayList<Transaccion>
+  }
+  class PrestamoController {
+    + {static} TASA_ANUAL: double
+    + {static} PLAZO_MAXIMO: int
+    - motor: MotorAmortizacion
+    + simular(monto: double, meses: int): List<CuotaAmortizacion>
+    + totalIntereses(tabla: List<CuotaAmortizacion>): double
+    + aceptarPrestamo(cliente: Cliente, monto: double, meses: int): Prestamo
+    + obtenerPrestamosDe(cliente: Cliente): ArrayList<Prestamo>
+    + obtenerTabla(p: Prestamo): List<CuotaAmortizacion>
+    + saldoPendiente(p: Prestamo): double
+    + deudaActiva(cliente: Cliente): double
+  }
+  class GerenteController {
+    - prestamos: PrestamoController
+    + listarPrestamos(): ArrayList<Prestamo>
+    + registrarPago(idPrestamo: String): void
+    + obtenerTabla(p: Prestamo): List<CuotaAmortizacion>
+    + saldoPendiente(p: Prestamo): double
+    + prestamosActivos(): int
+    + prestamosPagados(): int
+    + deudaTotal(): double
+    + nombreCliente(idCliente: String): String
+  }
+  class AdminController {
+    + listarUsuarios(): ArrayList<Usuario>
+    + saldoDe(u: Usuario): Double
+    + prestamosActivos(u: Usuario): int
+    + ahorroDe(u: Usuario): Double
+    + totalClientes(): int
+    + totalEnCuentas(): double
+    + totalEnAhorro(): double
+  }
+  class ClienteController {
+    + crearCliente(nombre: String, usuario: String, password: String, saldoInicial: double): Cliente
+    + registrarse(nombre: String, usuario: String, password: String, confirmacion: String): Cliente
+  }
+  class AhorroController {
+    + {static} TASA_ANUAL: double
+    + depositarEnAhorro(cliente: Cliente, monto: double): void
+    + retirarDeAhorro(cliente: Cliente, monto: double): void
+    + pagarIntereses(): double
+  }
+  class SistemaController {
+    - repositorio: RepositorioCsv
+    + iniciar(): void
+    + guardar(): boolean
+  }
+}
+
+package "banco.vista" #FBE9E7 {
+  class LoginView {
+    - txtUsuario: JTextField
+    - txtPassword: JPasswordField
+    - btnIngresar: JButton
+    + actionPerformed(e: ActionEvent): void
+    + mostrarError(mensaje: String): void
+  }
+  class DashboardView {
+    - lblNombre: JLabel
+    - lblSaldo: JLabel
+    - lblDeuda: JLabel
+    - tablaHistorial: JTable
+    - btnDepositar: JButton
+    - btnRetirar: JButton
+    - btnTransferir: JButton
+    - btnPrestamo: JButton
+    - btnAhorrar: JButton
+    - btnRetirarAhorro: JButton
+    - btnGuardar: JButton
+    + actionPerformed(e: ActionEvent): void
+    + actualizar(): void
+  }
+  class PrestamoView {
+    - txtMonto: JTextField
+    - txtMeses: JTextField
+    - tablaAmortizacion: JTable
+    - btnSimular: JButton
+    - btnAceptar: JButton
+    + actionPerformed(e: ActionEvent): void
+    + mostrarTabla(cuotas: List<CuotaAmortizacion>): void
+  }
+  class GerenteView {
+    - tablaPrestamos: JTable
+    - tablaCuotas: JTable
+    - btnVerTabla: JButton
+    - btnPago: JButton
+    - btnCrear: JButton
+    - btnIntereses: JButton
+    + actionPerformed(e: ActionEvent): void
+    + actualizar(): void
+  }
+  class AdminView {
+    - tablaUsuarios: JTable
+    - btnCrear: JButton
+    - btnIntereses: JButton
+    + actionPerformed(e: ActionEvent): void
+  }
+  class DialogoCliente {
+    + {static} crear(ventana: JFrame): boolean
+  }
+  class RegistroView {
+    + getClienteCreado(): Cliente
+    + actionPerformed(e: ActionEvent): void
+  }
+  class Estilo <<estilo visual>> {
+    + {static} aplicar(): void
+    + {static} logo(): JLabel
+    + {static} boton(texto: String): JButton
+    + {static} encabezado(subtitulo: String, boton: JButton): JPanel
+    + {static} tarjeta(titulo: String, valor: JLabel, color: Color): JPanel
+    + {static} tabla(tabla: JTable): JScrollPane
+  }
+  class CeldasTabla {
+    + getTableCellRendererComponent(tabla: JTable, valor: Object, seleccionada: boolean, foco: boolean, fila: int, columna: int): Component
+  }
+  class Formato {
+    + {static} dinero(valor: double): String
+    + {static} nombre(tipo: TipoTransaccion): String
+    + {static} conSigno(tipo: TipoTransaccion, monto: double): String
+    + {static} leerNumero(texto: String): double
+  }
+}
+
+class Main {
+  + {static} main(args: String[]): void
+}
+
+LoginView --> LoginController
+LoginView ..> DashboardView : abre
+LoginView ..> GerenteView : abre
+LoginView ..> AdminView : abre
+LoginView ..> RegistroView : crear cuenta
+RegistroView --> ClienteController
+DashboardView --> CuentaController
+DashboardView --> AhorroController
+DashboardView --> PrestamoController
+DashboardView --> SistemaController
+DashboardView ..> PrestamoView : abre
+PrestamoView --> PrestamoController
+GerenteView --> GerenteController
+GerenteView --> AhorroController
+GerenteView ..> DialogoCliente : crear cliente
+GerenteView --> SistemaController
+AdminView --> AdminController
+AdminView --> AhorroController
+AdminView ..> DialogoCliente : crear cliente
+DialogoCliente --> ClienteController
+AdminView --> SistemaController
+
+LoginController ..> BancoContext
+CuentaController ..> BancoContext
+PrestamoController ..> BancoContext
+GerenteController ..> BancoContext
+AdminController ..> BancoContext
+ClienteController ..> BancoContext
+AhorroController ..> BancoContext
+SistemaController --> RepositorioCsv
+PrestamoController --> MotorAmortizacion : usa
+PrestamoController ..> SistemaController : guarda al aceptar
+GerenteController --> PrestamoController
+
+BancoContext o-- "*" Usuario
+BancoContext o-- "*" Transaccion
+BancoContext o-- "*" Prestamo
+RepositorioCsv ..> BancoContext : lee / llena
+
+Main ..> Estilo
+Estilo ..> CeldasTabla : usa en las tablas
+Main ..> SistemaController
+Main ..> LoginView
+@enduml
+
+
+@startuml DiagramaPaquetes
+skinparam packageStyle rectangle
+package "motor-amortizacion.jar" #E3F2FD {
+  [amortizacion]
+}
+package "banco-app" {
+  [banco (Main)] as main
+  [banco.vista] #FBE9E7
+  [banco.controlador] #F3E5F5
+  [banco.modelo] #FFF8E1
+  [banco.datos] #E8F5E9
+}
+main ..> [banco.vista]
+main ..> [banco.controlador]
+[banco.vista] --> [banco.controlador] : solo notifica (MVC)
+[banco.controlador] --> [banco.modelo]
+[banco.controlador] --> [banco.datos]
+[banco.controlador] --> [amortizacion] : usa la libreria
+[banco.datos] --> [banco.modelo]
+[banco.vista] ..> [banco.modelo] : muestra datos
+note bottom of [amortizacion]
+  Libreria independiente: no depende de
+  ningun otro paquete ni de java.awt / javax.swing
+end note
+@enduml
+
+
+@startuml DiagramaSecuencia
+autonumber
+actor Cliente
+participant "PrestamoView" as V
+participant "PrestamoController" as PC
+participant "MotorAmortizacion\n(.jar)" as M
+participant "BancoContext\n<<Singleton>>" as BC
+participant "Cuenta" as C
+participant "SistemaController" as SC
+participant "RepositorioCsv" as R
+database "archivos .csv" as CSV
+
+Cliente -> V : clic en "Aceptar prestamo"
+V -> PC : aceptarPrestamo(cliente, monto, meses)
+PC -> M : calcular(monto, meses, TASA_ANUAL)
+M --> PC : List<CuotaAmortizacion> (valida los datos)
+PC -> BC : agregarPrestamo(prestamo)
+PC -> C : depositar(monto)
+PC -> BC : agregarTransaccion(PRESTAMO)
+PC -> SC : guardar()
+SC -> R : guardar()
+R -> BC : getUsuarios() / getTransacciones() / getTodosLosPrestamos()
+BC --> R : datos en memoria
+R -> CSV : escribe clientes, cuentas, transacciones y prestamos
+CSV --> R : ok
+R --> SC : true
+SC --> PC : true
+PC --> V : Prestamo creado
+V --> Cliente : "Prestamo aprobado"
+@enduml

@@ -1,0 +1,9 @@
+id,usuario,password,nombre,rol
+C1,ana,1234,Ana Lopez,CLIENTE
+C2,luis,1234,Luis Perez,CLIENTE
+C3,maria,1234,Maria Gomez,CLIENTE
+G1,gerente,admin,Carlos Ramirez,GERENTE
+A1,admin,admin,Administrador General,ADMIN
+C4,Martin,2007,Martin Franco Miranda,CLIENTE
+C5,Alan26,260907,Alan Saul Hernandez Avila,CLIENTE
+C6,ulises,1234,ulises sigala,CLIENTE
